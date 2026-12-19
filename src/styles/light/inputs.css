@@ -24,16 +24,16 @@
   gap: 0.5rem;
 }
 
-.form-array-item:has(> *:not([hidden]) + *:not([hidden])) {
-  margin-bottom: 0.5rem;
-}
-
 .form-array-remove {
   align-self: center;
 }
 
 .form-array-item {
   flex: 1 1 auto;
+}
+
+.form-array-item:has(> *:not([hidden]) + *:not([hidden])) {
+  margin-bottom: 0.5rem;
 }
 
 .form-array-add {
