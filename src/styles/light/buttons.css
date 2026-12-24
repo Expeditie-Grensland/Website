@@ -27,15 +27,15 @@
 }
 
 .button-gray {
-  --x-text-color: #fff;
-  --x-bg-color: #6c757d;
-  --x-border-color: #6c757d;
+  --x-text-color: var(--text-color);
+  --x-bg-color: var(--bg-light-color);
+  --x-border-color: var(--border-light-color);
 
-  --x-text-color-hover: #fff;
-  --x-bg-color-hover: #5c636a;
-  --x-border-color-hover: #565e64;
+  --x-text-color-hover: var(--text-color);
+  --x-bg-color-hover: var(--border-light-color);
+  --x-border-color-hover: #d0d0d0;
 
-  --x-text-color-active: #fff;
-  --x-bg-color-active: #565e64;
-  --x-border-color-active: #51585e;
+  --x-text-color-active: var(--text-color);
+  --x-bg-color-active: #d4d4d4;
+  --x-border-color-active: #c4c4c4;
 }
