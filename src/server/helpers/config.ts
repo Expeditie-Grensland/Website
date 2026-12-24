@@ -89,6 +89,12 @@ const configSchemas = z.object({
       EG_MAPBOX_TOKEN: z.string().startsWith("pk."),
     })
     .transform((env) => ({ token: env.EG_MAPBOX_TOKEN })),
+
+  pwChange: z
+    .object({
+      EG_PWCHANGE: z.string().optional(),
+    })
+    .transform((env) => (env.EG_PWCHANGE ? { path: env.EG_PWCHANGE } : null)),
 });
 
 type ConfigName = keyof z.output<typeof configSchemas>;
@@ -118,3 +124,4 @@ export const getDbConfig = () => getConfig("db");
 export const getCryptoConfig = () => getConfig("crypto");
 export const getUmamiConfig = () => getConfig("umami");
 export const getMapboxConfig = () => getConfig("mapbox");
+export const getPwChangeConfig = () => getConfig("pwChange");

@@ -160,6 +160,17 @@ export const MembersHomePage: FunctionComponent<{
         />
 
         <LinkCard
+          title="Wachtwoord"
+          text="Wijzig je wachtwoord"
+          links={[
+            {
+              text: "Wijzigen",
+              url: "/leden/wachtwoord",
+            },
+          ]}
+        />
+
+        <LinkCard
           title="Bestanden"
           text="De Small Data"
           links={[

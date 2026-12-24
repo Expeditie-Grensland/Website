@@ -14,6 +14,7 @@ type BasicInput<Value> = {
   hidden?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  autoComplete?: string;
 };
 
 export const TextInput: FunctionComponent<BasicInput<string>> = ({

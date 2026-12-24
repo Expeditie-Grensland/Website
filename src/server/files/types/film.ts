@@ -103,7 +103,7 @@ const convert = async (
         "poster.jpg",
       ],
     ],
-    outputDir
+    { cwd: outputDir }
   );
 
 export const convertFilm = (options?: FilmOptions): Converter<string> => ({

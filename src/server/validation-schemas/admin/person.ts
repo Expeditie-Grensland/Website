@@ -17,6 +17,10 @@ export const personSchema = z.object({
     .or(z.literal("-").transform(() => null)),
 
   email: z.string().optional(),
+  password: z
+    .string()
+    .optional()
+    .transform((pw) => pw || undefined),
 
   addresses: z
     .object({

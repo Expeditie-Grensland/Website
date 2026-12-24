@@ -66,6 +66,7 @@ import {
 } from "../db/packlist.js";
 import {
   addPerson,
+  changePersonPassword,
   deletePerson,
   getAllPersons,
   getAllPersonsWithAddresses,
@@ -408,14 +409,20 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
         messages,
       }),
 
-    onAdd: async (person) => {
-      const { first_name, last_name } = await addPerson(person);
-      return `${first_name} ${last_name} is toegevoegd`;
+    onAdd: async ({ password, ...person }) => {
+      const added = await addPerson(person);
+      if (password) {
+        await changePersonPassword(added.id, password);
+      }
+      return `${added.first_name} ${added.last_name} is toegevoegd`;
     },
 
-    onUpdate: async ({ id }, person) => {
-      const { first_name, last_name } = await updatePerson(id, person);
-      return `${first_name} ${last_name} is gewijzigd`;
+    onUpdate: async ({ id }, { password, ...person }) => {
+      const updated = await updatePerson(id, person);
+      if (password) {
+        await changePersonPassword(updated.id, password);
+      }
+      return `${updated.first_name} ${updated.last_name} is gewijzigd`;
     },
 
     onDelete: async ({ id }) => {

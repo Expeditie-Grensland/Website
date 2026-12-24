@@ -2,6 +2,8 @@ import { pbkdf2, randomBytes } from "node:crypto";
 import { bcrypt, bcryptVerify } from "hash-wasm";
 import type { Insertable, Updateable } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
+import { getPwChangeConfig } from "../helpers/config.js";
+import { runProcess } from "../helpers/process.js";
 import { allValues, type EnumTextMap } from "./enums.js";
 import { getDb } from "./schema/database.js";
 import type {
@@ -61,7 +63,7 @@ type WithAddresses = {
 export const addPerson = ({
   addresses,
   ...person
-}: Insertable<Person> & WithAddresses) =>
+}: Insertable<Omit<Person, "password">> & WithAddresses) =>
   getDb()
     .transaction()
     .execute(async (trx) => {
@@ -83,7 +85,7 @@ export const addPerson = ({
 
 export const updatePerson = (
   id: string,
-  { addresses, ...person }: Updateable<Person> & WithAddresses
+  { addresses, ...person }: Updateable<Omit<Person, "password">> & WithAddresses
 ) =>
   getDb()
     .transaction()
@@ -176,6 +178,22 @@ export const authenticatePerson = async (id: string, password: string) => {
 
   if (pbkdf2Check === false) return null;
   return (await checkPassword(password, user.password)) ? user : null;
+};
+
+export const changePersonPassword = async (id: string, password: string) => {
+  const result = await getDb()
+    .updateTable("person")
+    .set({ password: await hashPassword(password) })
+    .where("id", "=", id)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+
+  const pwChangeConfig = getPwChangeConfig();
+  if (pwChangeConfig) {
+    await runProcess(pwChangeConfig.path, [result.id], { stdin: password });
+  }
+
+  return result;
 };
 
 export const personTeamTexts = {

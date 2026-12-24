@@ -11,6 +11,7 @@ import {
   EnumSelectorInput,
   FormInputArray,
   HiddenInput,
+  PasswordInput,
   TextInput,
 } from "../../../admin/form-inputs.js";
 
@@ -114,6 +115,19 @@ export const PersonsAdminPage: FunctionComponent<{
             name="email"
             placeholder="Email"
             value={person?.email || undefined}
+            {...attrs}
+          />
+        ),
+      },
+
+      {
+        label: "Wachtwoord",
+        style: { minWidth: "12.5rem" },
+        render: (_person, attrs) => (
+          <PasswordInput
+            name="password"
+            placeholder="Wachtwoord"
+            autoComplete="new-password"
             {...attrs}
           />
         ),

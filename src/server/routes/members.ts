@@ -1,4 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { fromZodError, isZodErrorLike } from "zod-validation-error";
 import { AddresslistPage } from "../components/pages/members/addresslist.js";
 import { AfkowoboPage } from "../components/pages/members/afkowobo.js";
 import { DictionaryPage } from "../components/pages/members/dictionary.js";
@@ -6,6 +8,7 @@ import { MembersHomePage } from "../components/pages/members/home.js";
 import { LoginPage } from "../components/pages/members/login.js";
 import { PacklistPage } from "../components/pages/members/packlist.js";
 import { PacklistChoicePage } from "../components/pages/members/packlist-choice.js";
+import { PasswordPage } from "../components/pages/members/password.js";
 import { PointsPage } from "../components/pages/members/points.js";
 import { QuotesPage } from "../components/pages/members/quotes.js";
 import { WritingPage } from "../components/pages/members/writing.js";
@@ -20,11 +23,22 @@ import {
 import { getAllPacklists, getPacklistsWithItems } from "../db/packlist.js";
 import {
   authenticatePerson,
+  changePersonPassword,
   getAllPersonsWithAddresses,
 } from "../db/person.js";
 import { getAllQuotes } from "../db/quote.js";
 import { getAllWords } from "../db/word.js";
 import adminRoutes from "./admin.js";
+
+const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, "Huidig wachtwoord is verplicht"),
+    new_password: z.string().min(1, "Nieuw wachtwoord is verplicht"),
+    confirm_password: z.string().min(1, "Herhaal het nieuwe wachtwoord"),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "Nieuwe wachtwoorden komen niet overeen",
+  });
 
 const memberRoutes: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", async (req, reply) => {
@@ -81,6 +95,39 @@ const memberRoutes: FastifyPluginAsync = async (app) => {
   app.get("/loguit", async (req, reply) => {
     req.session.set("userId", undefined);
     reply.redirect("/");
+  });
+
+  app.get("/wachtwoord", (_req, reply) =>
+    reply.sendComponent(PasswordPage, {
+      user: reply.locals.user!,
+      messages: reply.flash() as Record<string, string[]>,
+    })
+  );
+
+  app.post("/wachtwoord", async (req, reply) => {
+    try {
+      const { current_password, new_password } = changePasswordSchema.parse(
+        req.body
+      );
+      const user = await authenticatePerson(
+        reply.locals.user!.id,
+        current_password
+      );
+      if (!user) throw new Error("Huidig wachtwoord is incorrect");
+
+      await changePersonPassword(user.id, new_password);
+      req.flash("info", "Je wachtwoord is gewijzigd");
+    } catch (err) {
+      let errorMsg = "Error!";
+
+      if (isZodErrorLike(err)) errorMsg = fromZodError(err).message;
+      else if (typeof err === "string") errorMsg = err;
+      else if (err instanceof Error) errorMsg = err.message;
+
+      req.flash("error", errorMsg);
+    }
+
+    return reply.redirect("/leden/wachtwoord");
   });
 
   app.get("/", (_req, reply) =>
