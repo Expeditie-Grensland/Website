@@ -1,10 +1,18 @@
 import { z } from "zod";
-import { idSchema } from "./common.js";
+import {
+  adminObjectError,
+  idSchema,
+  intField,
+  requiredTextField,
+} from "./common.js";
 
-export const writingSchema = z.object({
-  id: idSchema,
-  title: z.string().nonempty(),
-  description: z.string().nonempty(),
-  text: z.string().nonempty(),
-  index: z.coerce.number().int(),
-});
+export const writingSchema = z.object(
+  {
+    id: idSchema,
+    title: requiredTextField("Titel"),
+    description: requiredTextField("Beschrijving"),
+    text: requiredTextField("Tekst"),
+    index: intField("Index"),
+  },
+  { error: adminObjectError }
+);

@@ -1,14 +1,29 @@
 import { z } from "zod";
-import { idSchema, localTimeTransformer, timeZoneSchema } from "./common.js";
+import {
+  adminObjectError,
+  idSchema,
+  localTimeSchema,
+  localTimeTransformer,
+  optionalFileReferenceField,
+  requiredTextField,
+  timeZoneSchema,
+} from "./common.js";
 
 export const quoteSchema = z
-  .object({
-    id: idSchema,
-    quote: z.string(),
-    quotee: z.string(),
-    context: z.string(),
-    attachment_file: z.string().optional(),
-    time_local: z.string(),
-    time_zone: timeZoneSchema,
-  })
+  .object(
+    {
+      id: idSchema,
+      quote: requiredTextField("Citaat"),
+      quotee: requiredTextField("Persoon"),
+      context: requiredTextField("Context"),
+      attachment_file: optionalFileReferenceField(
+        "Bijlage",
+        ["afbeelding", "video", "audio"],
+        "citaat-voorbeeld"
+      ),
+      time_local: localTimeSchema,
+      time_zone: timeZoneSchema,
+    },
+    { error: adminObjectError }
+  )
   .transform(localTimeTransformer);

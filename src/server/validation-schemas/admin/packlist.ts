@@ -1,19 +1,32 @@
 import { z } from "zod";
 import { getPacklist } from "../../db/packlist.js";
-import { checkboxSchema, idSchema } from "./common.js";
+import {
+  adminObjectError,
+  checkboxSchema,
+  idSchema,
+  intField,
+  optionalTextField,
+  requiredTextField,
+} from "./common.js";
 
-export const packlistSchema = z.object({
-  id: idSchema,
-  name: z.string().nonempty(),
-  default: checkboxSchema,
-  position: z.coerce.number().int(),
-});
+export const packlistSchema = z.object(
+  {
+    id: idSchema,
+    name: requiredTextField("Naam"),
+    default: checkboxSchema,
+    position: intField("Positie"),
+  },
+  { error: adminObjectError }
+);
 
-export const packlistItemSchema = z.object({
-  name: z.string().nonempty(),
-  description: z.string().optional(),
-  position: z.coerce.number().int(),
-});
+export const packlistItemSchema = z.object(
+  {
+    name: requiredTextField("Naam"),
+    description: optionalTextField("Beschrijving"),
+    position: intField("Positie"),
+  },
+  { error: adminObjectError }
+);
 
 export const packlistIdCheckSchema = z
   .string()

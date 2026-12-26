@@ -1,9 +1,25 @@
 import { z } from "zod";
-import { idSchema } from "./common.js";
+import {
+  adminObjectError,
+  idSchema,
+  optionalFileReferenceField,
+  requiredTextField,
+} from "./common.js";
 
-export const afkoSchema = z.object({
-  id: idSchema,
-  afko: z.string(),
-  definitions: z.array(z.string().nonempty()).nonempty(),
-  attachment_file: z.string().optional(),
-});
+export const afkoSchema = z.object(
+  {
+    id: idSchema,
+    afko: requiredTextField("Afko"),
+    definitions: z
+      .array(requiredTextField("Definitie"), {
+        error: "Vul minstens één definitie in",
+      })
+      .nonempty("Vul minstens één definitie in"),
+    attachment_file: optionalFileReferenceField(
+      "Bijlage",
+      ["afbeelding", "video", "audio"],
+      "afko-voorbeeld"
+    ),
+  },
+  { error: adminObjectError }
+);

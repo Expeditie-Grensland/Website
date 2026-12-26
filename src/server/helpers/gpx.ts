@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import type { Insertable } from "kysely";
+import { z } from "zod";
 import type { GeoLocation, Story } from "../db/schema/types.js";
 import { gpxXmlFileSchema } from "../validation-schemas/admin/gpx.js";
+
+const dutchZodErrorMap = z.locales.nl().localeError;
 
 type ParsedGPX = {
   locations: Insertable<GeoLocation>[];
@@ -28,7 +31,9 @@ export const parseGpx = (
       jpath === "gpx.wpt",
   }).parse(rawData);
 
-  const { gpx } = gpxXmlFileSchema.parse(parsedXml);
+  const { gpx } = gpxXmlFileSchema.parse(parsedXml, {
+    error: dutchZodErrorMap,
+  });
   const batch = randomUUID();
 
   return {

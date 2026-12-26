@@ -5,8 +5,7 @@ import type {
   FastifyReply,
   FastifyRequest,
 } from "fastify";
-import type { z } from "zod";
-import { fromZodError, isZodErrorLike } from "zod-validation-error";
+import { z } from "zod";
 import { AfkowoboAdminPage } from "../components/pages/members/admin/afkowobo.js";
 import { DictionaryAdminPage } from "../components/pages/members/admin/dictionary.js";
 import { ExpeditiesAdminPage } from "../components/pages/members/admin/expedities.js";
@@ -110,6 +109,7 @@ import {
   idParamsSchema,
   keyParamsSchema,
   numIdParamsSchema,
+  personIdParamsSchema,
 } from "../validation-schemas/admin/params.js";
 import { personSchema } from "../validation-schemas/admin/person.js";
 import { quoteSchema } from "../validation-schemas/admin/quote.js";
@@ -124,16 +124,46 @@ import {
 import { wordSchema } from "../validation-schemas/admin/word.js";
 import { writingSchema } from "../validation-schemas/admin/writing.js";
 
-const friendlyError = (err: unknown) => {
-  if (isZodErrorLike(err)) {
-    return fromZodError(err).message;
+const MAX_FLASH_ERRORS = 5;
+const dutchZodErrorMap = z.locales.nl().localeError;
+
+const formatZodIssue = (issue: z.core.$ZodIssue): string[] => {
+  if (
+    issue.code === "invalid_union" &&
+    issue.errors.length > 0 &&
+    (issue.message === "Invalid input" || issue.message === "Ongeldige invoer")
+  ) {
+    const subMessages = issue.errors.flatMap((branch) =>
+      branch.flatMap(formatZodIssue)
+    );
+    if (subMessages.length > 0) {
+      return [[...new Set(subMessages)].join(" of ")];
+    }
+  }
+
+  return [issue.message];
+};
+
+const friendlyErrors = (err: unknown): string[] => {
+  if (err instanceof z.ZodError) {
+    const uniqueMessages = [...new Set(err.issues.flatMap(formatZodIssue))];
+
+    if (uniqueMessages.length > MAX_FLASH_ERRORS) {
+      const remaining = uniqueMessages.length - MAX_FLASH_ERRORS;
+      return [
+        ...uniqueMessages.slice(0, MAX_FLASH_ERRORS),
+        `En nog ${remaining} andere ${remaining === 1 ? "fout" : "fouten"}`,
+      ];
+    }
+
+    return uniqueMessages.length > 0 ? uniqueMessages : ["Ongeldige invoer"];
   }
 
   if (err instanceof Error) {
-    return err.message;
+    return [err.message];
   }
 
-  return `${err}`;
+  return [`${err}`];
 };
 
 const executeAndFlash = async (
@@ -143,7 +173,7 @@ const executeAndFlash = async (
   try {
     req.flash("info", await func());
   } catch (err) {
-    req.flash("error", friendlyError(err));
+    req.flash("error", friendlyErrors(err));
   }
 };
 
@@ -257,7 +287,7 @@ const registerAdminRoute: RegisterAdminRoute = async (
       if (schema && onAdd) {
         app.post(addPath, async (req, reply) => {
           await executeAndFlash(req, () =>
-            onAdd(schema.parse(req.body), {
+            onAdd(schema.parse(req.body, { error: dutchZodErrorMap }), {
               parsedPrefix: reply.locals.parsedPrefix as z.output<
                 NonNullable<typeof prefixSchema>
               >,
@@ -271,11 +301,15 @@ const registerAdminRoute: RegisterAdminRoute = async (
       if (schema && paramSchema && onUpdate) {
         app.post(updatePath, async (req, reply) => {
           await executeAndFlash(req, () =>
-            onUpdate(paramSchema.parse(req.params), schema.parse(req.body), {
-              parsedPrefix: reply.locals.parsedPrefix as z.output<
-                NonNullable<typeof prefixSchema>
-              >,
-            })
+            onUpdate(
+              paramSchema.parse(req.params, { error: dutchZodErrorMap }),
+              schema.parse(req.body, { error: dutchZodErrorMap }),
+              {
+                parsedPrefix: reply.locals.parsedPrefix as z.output<
+                  NonNullable<typeof prefixSchema>
+                >,
+              }
+            )
           );
 
           return returnToPage(prefix, req, reply);
@@ -285,11 +319,14 @@ const registerAdminRoute: RegisterAdminRoute = async (
       if (paramSchema && onDelete) {
         app.post(deletePath, async (req, reply) => {
           await executeAndFlash(req, () =>
-            onDelete(paramSchema.parse(req.params), {
-              parsedPrefix: reply.locals.parsedPrefix as z.output<
-                NonNullable<typeof prefixSchema>
-              >,
-            })
+            onDelete(
+              paramSchema.parse(req.params, { error: dutchZodErrorMap }),
+              {
+                parsedPrefix: reply.locals.parsedPrefix as z.output<
+                  NonNullable<typeof prefixSchema>
+                >,
+              }
+            )
           );
 
           return returnToPage(prefix, req, reply);
@@ -400,7 +437,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
 
   await registerAdminRoute(app, "/personen", {
     schema: personSchema,
-    paramSchema: idParamsSchema,
+    paramSchema: personIdParamsSchema,
 
     renderPage: ({ user, messages }) =>
       renderComponent(PersonsAdminPage, {

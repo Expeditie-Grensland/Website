@@ -1,18 +1,44 @@
 import { z } from "zod";
-import { checkboxSchema, dateSchema, idSchema } from "./common.js";
+import {
+  adminObjectError,
+  checkboxSchema,
+  dateField,
+  idSchema,
+  optionalFileReferenceField,
+  requiredTextField,
+} from "./common.js";
 
-export const expeditieSchema = z.object({
-  id: idSchema,
-  name: z.string(),
-  subtitle: z.string(),
-  draft: checkboxSchema,
-  start_date: dateSchema,
-  end_date: dateSchema,
-  persons: z.array(z.string()).nonempty(),
-  show_map: checkboxSchema,
-  countries: z.array(z.string()).nonempty(),
-  background_file: z.string().optional(),
-  movie_file: z.string().optional(),
-  movie_restricted: checkboxSchema,
-  movie_editors: z.array(z.string()).default([]),
-});
+export const expeditieSchema = z.object(
+  {
+    id: idSchema,
+    name: requiredTextField("Naam"),
+    subtitle: requiredTextField("Ondertitel"),
+    draft: checkboxSchema,
+    start_date: dateField("Startdatum"),
+    end_date: dateField("Einddatum"),
+    persons: z
+      .array(requiredTextField("Deelnemer"), {
+        error: "Kies minstens één deelnemer",
+      })
+      .nonempty("Kies minstens één deelnemer"),
+    show_map: checkboxSchema,
+    countries: z
+      .array(requiredTextField("Land"), {
+        error: "Vul minstens één land in",
+      })
+      .nonempty("Vul minstens één land in"),
+    background_file: optionalFileReferenceField(
+      "Achtergrond",
+      ["afbeelding"],
+      "expeditie-achtergrond"
+    ),
+    movie_file: optionalFileReferenceField("Film", ["film-dash"], "expeditie"),
+    movie_restricted: checkboxSchema,
+    movie_editors: z
+      .array(requiredTextField("Filmmonteur"), {
+        error: "Ongeldige lijst met filmmonteurs",
+      })
+      .default([]),
+  },
+  { error: adminObjectError }
+);
