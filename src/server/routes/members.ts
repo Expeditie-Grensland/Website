@@ -1,6 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { fromZodError, isZodErrorLike } from "zod-validation-error";
 import { AddresslistPage } from "../components/pages/members/addresslist.js";
 import { AfkowoboPage } from "../components/pages/members/afkowobo.js";
 import { DictionaryPage } from "../components/pages/members/dictionary.js";
@@ -29,6 +28,8 @@ import {
 import { getAllQuotes } from "../db/quote.js";
 import { getAllWords } from "../db/word.js";
 import adminRoutes from "./admin.js";
+
+const dutchZodErrorMap = z.locales.nl().localeError;
 
 const changePasswordSchema = z
   .object({
@@ -107,7 +108,8 @@ const memberRoutes: FastifyPluginAsync = async (app) => {
   app.post("/wachtwoord", async (req, reply) => {
     try {
       const { current_password, new_password } = changePasswordSchema.parse(
-        req.body
+        req.body,
+        { error: dutchZodErrorMap }
       );
       const user = await authenticatePerson(
         reply.locals.user!.id,
@@ -118,13 +120,17 @@ const memberRoutes: FastifyPluginAsync = async (app) => {
       await changePersonPassword(user.id, new_password);
       req.flash("info", "Je wachtwoord is gewijzigd");
     } catch (err) {
-      let errorMsg = "Error!";
-
-      if (isZodErrorLike(err)) errorMsg = fromZodError(err).message;
-      else if (typeof err === "string") errorMsg = err;
-      else if (err instanceof Error) errorMsg = err.message;
-
-      req.flash("error", errorMsg);
+      if (err instanceof z.ZodError) {
+        req.flash("error", [
+          ...new Set(err.issues.map((issue) => issue.message)),
+        ]);
+      } else if (typeof err === "string") {
+        req.flash("error", err);
+      } else if (err instanceof Error) {
+        req.flash("error", err.message);
+      } else {
+        req.flash("error", "Error!");
+      }
     }
 
     return reply.redirect("/leden/wachtwoord");

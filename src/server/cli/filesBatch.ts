@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import input from "@inquirer/input";
 import { z } from "zod";
-import { fromZodError, isZodErrorLike } from "zod-validation-error";
 import { convertAndUploadFile } from "../files/convert.js";
 import { allConverters } from "../files/types/index.js";
 
@@ -16,8 +15,12 @@ const manifestFormat = z.array(
   })
 );
 
+const dutchZodErrorMap = z.locales.nl().localeError;
+
 const readManifest = async (fileName: string) =>
-  manifestFormat.parse(JSON.parse(await readFile(fileName, "utf-8")));
+  manifestFormat.parse(JSON.parse(await readFile(fileName, "utf-8")), {
+    error: dutchZodErrorMap,
+  });
 
 const manifest = await input({
   message: "Bronbestand (JSON)",
@@ -28,10 +31,8 @@ const manifest = await input({
     } catch (e) {
       if (e instanceof SyntaxError)
         return "Bestand bevat geen geldige JSON-syntax";
-      if (isZodErrorLike(e))
-        return `Bestand bevat geen geldige indeling: '${fromZodError(e, {
-          prefix: null,
-        })}'`;
+      if (e instanceof z.ZodError)
+        return `Bestand bevat geen geldige indeling:\n${z.prettifyError(e)}`;
       return "Bestand kan niet worden gelezen";
     }
   },

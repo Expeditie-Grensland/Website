@@ -2,7 +2,6 @@ import "dotenv/config";
 
 import sodium from "sodium-native";
 import { z } from "zod";
-import { fromZodError } from "zod-validation-error";
 
 const configSchemas = z.object({
   environment: z
@@ -65,7 +64,7 @@ const configSchemas = z.object({
         .base64()
         .transform((s) => Buffer.from(s, "base64"))
         .refine((buf) => buf.length === sodium.crypto_secretbox_KEYBYTES, {
-          message: `key must be ${sodium.crypto_secretbox_KEYBYTES} bytes`,
+          message: `Sleutel moet ${sodium.crypto_secretbox_KEYBYTES} bytes lang zijn`,
         }),
     })
     .transform((env) => ({ secretKey: env.EG_SECRET_KEY })),
@@ -103,14 +102,23 @@ const parsedConfigs: {
   [Name in ConfigName]?: z.output<typeof configSchemas>[Name];
 } = {};
 
+const dutchZodErrorMap = z.locales.nl().localeError;
+
 const getConfig = <Name extends ConfigName>(name: Name) => {
   if (parsedConfigs[name] !== undefined) return parsedConfigs[name];
 
   type Schema = z.ZodType<z.output<typeof configSchemas>[Name]>;
   const schema = configSchemas.shape[name] as unknown as Schema;
 
-  const { success, error, data } = schema.safeParse(process.env);
-  if (!success) throw fromZodError(error, { prefix: "Config" });
+  const { success, error, data } = schema.safeParse(process.env, {
+    error: dutchZodErrorMap,
+  });
+  if (!success) {
+    throw new Error(
+      `Ongeldige configuratie (${name}):\n${z.prettifyError(error)}`,
+      { cause: error }
+    );
+  }
   parsedConfigs[name] = data;
   return data;
 };
