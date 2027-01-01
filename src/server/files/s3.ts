@@ -1,138 +1,51 @@
-import { type FileHandle, open } from "node:fs/promises";
-import {
-  type CompletedPart,
-  CompleteMultipartUploadCommand,
-  CreateMultipartUploadCommand,
-  DeleteObjectCommand,
-  ListObjectsV2Command,
-  type ListObjectsV2CommandOutput,
-  PutObjectCommand,
-  S3Client,
-  UploadPartCommand,
-} from "@aws-sdk/client-s3";
+import { openAsBlob } from "node:fs";
 import mime from "mime";
+import { S3mini } from "s3mini";
 import { getS3Config } from "../helpers/config.js";
-import { readFileHandleByChunk } from "./chunks.js";
 
-const CHUNK_SIZE = 256 * 1024 * 1024;
+const s3Config = getS3Config();
 
-const client = new S3Client({
-  endpoint: getS3Config().endpoint,
-  region: getS3Config().region,
-  credentials: {
-    accessKeyId: getS3Config().accessKeyId,
-    secretAccessKey: getS3Config().accessSecret,
-  },
-  requestChecksumCalculation: "WHEN_REQUIRED",
-  responseChecksumValidation: "WHEN_REQUIRED",
+const client = new S3mini({
+  endpoint: `${s3Config.endpoint.replace(/\/+$/, "")}/${s3Config.bucket}`,
+  region: s3Config.region,
+  accessKeyId: s3Config.accessKeyId,
+  secretAccessKey: s3Config.accessSecret,
 });
 
 export const getS3Files = async () => {
-  const response = await client.send(
-    new ListObjectsV2Command({
-      Bucket: getS3Config().bucket,
-      Delimiter: "/",
-    })
-  );
+  const objects = await client.listObjects("/", "", undefined, {
+    delimiter: "/",
+  });
 
   return (
-    response.CommonPrefixes?.filter(
-      (cp): cp is { Prefix: string } =>
-        !!cp.Prefix && cp.Prefix.endsWith("/") && cp.Prefix.includes(".")
-    )
-      .map((cp) => cp.Prefix.slice(0, -1))
+    objects
+      ?.filter(
+        (obj) =>
+          obj.ETag === "" && obj.Key.endsWith("/") && obj.Key.includes(".")
+      )
+      .map((obj) => obj.Key.slice(0, -1))
       .sort() || []
   );
 };
 
-const uploadS3FileSingle = async (
-  file: FileHandle,
-  key: string,
-  type: string
-) => {
-  const buffer = await file.readFile();
-
-  await client.send(
-    new PutObjectCommand({
-      Bucket: getS3Config().bucket,
-      Key: key,
-      Body: buffer,
-      ContentType: type,
-    })
-  );
-};
-
-const uploadS3FileMultiPart = async (
-  file: FileHandle,
-  key: string,
-  type: string
-) => {
-  const createResponse = await client.send(
-    new CreateMultipartUploadCommand({
-      Bucket: getS3Config().bucket,
-      Key: key,
-      ContentType: type,
-    })
-  );
-
-  const completeParts: CompletedPart[] = [];
-
-  await readFileHandleByChunk(file, CHUNK_SIZE, async (buffer, num) => {
-    const partResponse = await client.send(
-      new UploadPartCommand({
-        Bucket: getS3Config().bucket,
-        Key: key,
-        UploadId: createResponse.UploadId!,
-        PartNumber: num + 1,
-        Body: buffer,
-      })
-    );
-
-    completeParts.push({ PartNumber: num + 1, ETag: partResponse.ETag! });
-  });
-
-  await client.send(
-    new CompleteMultipartUploadCommand({
-      Bucket: getS3Config().bucket,
-      Key: key,
-      UploadId: createResponse.UploadId!,
-      MultipartUpload: {
-        Parts: completeParts,
-      },
-    })
-  );
-};
-
 export const uploadS3File = async (fileName: string, key: string) => {
-  const file = await open(fileName, "r");
   const type = mime.getType(fileName) || "application/octet-stream";
+  const blob = await openAsBlob(fileName, { type });
 
-  if ((await file.stat()).size > CHUNK_SIZE)
-    await uploadS3FileMultiPart(file, key, type);
-  else await uploadS3FileSingle(file, key, type);
-
-  file.close();
+  await client.putAnyObject(key, blob, type);
 };
 
 export const deleteS3Prefix = async (prefix: string) => {
-  let listResponse: ListObjectsV2CommandOutput | undefined;
+  let token: string | undefined;
 
   do {
-    listResponse = await client.send(
-      new ListObjectsV2Command({
-        Bucket: getS3Config().bucket,
-        Prefix: prefix,
-        ContinuationToken: listResponse?.NextContinuationToken,
-        MaxKeys: 100,
-      })
-    );
+    const response = await client.listObjectsPaged("/", prefix, 100, token);
+    if (!response) break;
 
     await Promise.all(
-      listResponse.Contents?.map(({ Key }) =>
-        client.send(
-          new DeleteObjectCommand({ Bucket: getS3Config().bucket, Key })
-        )
-      ) || []
+      response.objects?.map(({ Key }) => client.deleteObject(Key)) || []
     );
-  } while (listResponse.IsTruncated);
+
+    token = response.nextContinuationToken;
+  } while (token);
 };
