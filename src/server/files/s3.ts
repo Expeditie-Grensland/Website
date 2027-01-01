@@ -3,17 +3,25 @@ import mime from "mime";
 import { S3mini } from "s3mini";
 import { getS3Config } from "../helpers/config.js";
 
-const s3Config = getS3Config();
+let client: S3mini;
 
-const client = new S3mini({
-  endpoint: `${s3Config.endpoint.replace(/\/+$/, "")}/${s3Config.bucket}`,
-  region: s3Config.region,
-  accessKeyId: s3Config.accessKeyId,
-  secretAccessKey: s3Config.accessSecret,
-});
+const getClient = () => {
+  if (!client) {
+    const s3Config = getS3Config();
+
+    client = new S3mini({
+      endpoint: `${s3Config.endpoint.replace(/\/+$/, "")}/${s3Config.bucket}`,
+      region: s3Config.region,
+      accessKeyId: s3Config.accessKeyId,
+      secretAccessKey: s3Config.accessSecret,
+    });
+  }
+
+  return client;
+};
 
 export const getS3Files = async () => {
-  const objects = await client.listObjects("/", "", undefined, {
+  const objects = await getClient().listObjects("/", "", undefined, {
     delimiter: "/",
   });
 
@@ -32,18 +40,19 @@ export const uploadS3File = async (fileName: string, key: string) => {
   const type = mime.getType(fileName) || "application/octet-stream";
   const blob = await openAsBlob(fileName, { type });
 
-  await client.putAnyObject(key, blob, type);
+  await getClient().putAnyObject(key, blob, type);
 };
 
 export const deleteS3Prefix = async (prefix: string) => {
+  const s3 = getClient();
   let token: string | undefined;
 
   do {
-    const response = await client.listObjectsPaged("/", prefix, 100, token);
+    const response = await s3.listObjectsPaged("/", prefix, 100, token);
     if (!response) break;
 
     await Promise.all(
-      response.objects?.map(({ Key }) => client.deleteObject(Key)) || []
+      response.objects?.map(({ Key }) => s3.deleteObject(Key)) || []
     );
 
     token = response.nextContinuationToken;

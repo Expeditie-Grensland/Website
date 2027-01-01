@@ -1,8 +1,11 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInBatches } from "s3mini";
 import { getFilesInDirHash } from "./hash.js";
 import { uploadS3File } from "./s3.js";
+
+const UPLOAD_CONCURRENCY = 10;
 
 export type Converter<Input extends string | Buffer> = {
   extension: string;
@@ -57,11 +60,23 @@ export const uploadFiles = async (
   convOutput: ConvertOutput,
   onEachFile?: (file: string) => void
 ) => {
-  for (const file of convOutput.files) {
-    if (onEachFile) onEachFile(file);
+  const results = await runInBatches(
+    convOutput.files.map((file) => async () => {
+      await uploadS3File(join(convOutput.dir, file), `${prefix}/${file}`);
+      onEachFile?.(file);
+    }),
+    UPLOAD_CONCURRENCY
+  );
 
-    await uploadS3File(join(convOutput.dir, file), `${prefix}/${file}`);
-  }
+  const errors = results
+    .filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected"
+    )
+    .map((result) => result.reason);
+
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1)
+    throw new AggregateError(errors, `${errors.length} uploads mislukt`);
 };
 
 export const convertAndUploadFile = async <Input extends string | Buffer>(
