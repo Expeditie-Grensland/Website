@@ -33,9 +33,9 @@ export const convertFile = async <Input extends string | Buffer>(
   try {
     dir = await mkdtemp(join(tmpdir(), "expeditiegrensland-"));
     await converter.convert(input, dir);
-    return getConvertOutput(dir);
+    return await getConvertOutput(dir);
   } catch (e) {
-    if (dir) tryToDelete(dir);
+    if (dir) await tryToDelete(dir);
     throw e;
   }
 };
@@ -51,7 +51,7 @@ export const determinePrefix = async (
 
 export const tryToDelete = async (dir: string) => {
   try {
-    rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
   } catch (_e) {}
 };
 
@@ -85,8 +85,11 @@ export const convertAndUploadFile = async <Input extends string | Buffer>(
   converter: Converter<Input>
 ) => {
   const convOutput = await convertFile(input, converter);
-  const prefix = await determinePrefix(name, convOutput, converter.extension);
-  await uploadFiles(prefix, convOutput);
-  await tryToDelete(convOutput.dir);
-  return prefix;
+  try {
+    const prefix = await determinePrefix(name, convOutput, converter.extension);
+    await uploadFiles(prefix, convOutput);
+    return prefix;
+  } finally {
+    await tryToDelete(convOutput.dir);
+  }
 };

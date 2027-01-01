@@ -57,16 +57,12 @@ export const uploadS3File = async (fileName: string, key: string) => {
 
 export const deleteS3Prefix = async (prefix: string) => {
   const s3 = getClient();
-  let token: string | undefined;
+  const normalizedPrefix = `${prefix.replace(/\/+$/, "")}/`;
+  const objects = await s3.listObjects("/", normalizedPrefix);
+  if (!objects?.length) return;
 
-  do {
-    const response = await s3.listObjectsPaged("/", prefix, 100, token);
-    if (!response) break;
-
-    await Promise.all(
-      response.objects?.map(({ Key }) => s3.deleteObject(Key)) || []
-    );
-
-    token = response.nextContinuationToken;
-  } while (token);
+  const results = await s3.deleteObjects(objects.map(({ Key }) => Key));
+  if (results.some((deleted) => !deleted)) {
+    throw new Error(`Niet alle bestanden onder "${prefix}" zijn verwijderd`);
+  }
 };
