@@ -1,7 +1,18 @@
 import { openAsBlob } from "node:fs";
-import mime from "mime";
+import { extname } from "node:path";
 import { S3mini } from "s3mini";
 import { getS3Config } from "../helpers/config.js";
+
+const mimeTypes: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".mpd": "application/dash+xml",
+  ".m3u8": "application/vnd.apple.mpegurl",
+  ".m4s": "video/iso.segment",
+};
 
 let client: S3mini;
 
@@ -37,7 +48,8 @@ export const getS3Files = async () => {
 };
 
 export const uploadS3File = async (fileName: string, key: string) => {
-  const type = mime.getType(fileName) || "application/octet-stream";
+  const type =
+    mimeTypes[extname(fileName).toLowerCase()] || "application/octet-stream";
   const blob = await openAsBlob(fileName, { type });
 
   await getClient().putAnyObject(key, blob, type);
