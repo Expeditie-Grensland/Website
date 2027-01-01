@@ -3,7 +3,6 @@ import { join } from "node:path";
 import fastifyFlash from "@fastify/flash";
 import fastifyFormbody from "@fastify/formbody";
 import fastifySecureSession from "@fastify/secure-session";
-import fastifyStatic from "@fastify/static";
 import fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import qs from "qs";
 import { ErrorPage } from "../components/pages/public/error.js";
@@ -50,6 +49,8 @@ const setupSession = async (app: FastifyInstance) => {
 
 const setupStaticRoutes = async (app: FastifyInstance) => {
   if (getNodeEnv() === "development") {
+    const { default: fastifyStatic } = await import("@fastify/static");
+
     await app.register(fastifyStatic, {
       root: join(global.rootDir, "static"),
       prefix: "/static/",

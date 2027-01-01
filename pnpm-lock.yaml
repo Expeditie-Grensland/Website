@@ -23,9 +23,6 @@ importers:
       '@fastify/secure-session':
         specifier: ^8.4.2
         version: 8.4.2(bare-events@2.10.3)
-      '@fastify/static':
-        specifier: ^11.0.0
-        version: 11.0.0
       '@inquirer/input':
         specifier: ^7.0.1
         version: 7.0.1(@types/node@26.6.12)
@@ -81,6 +78,9 @@ importers:
       '@biomejs/biome':
         specifier: ^2.6.11
         version: 2.6.11
+      '@fastify/static':
+        specifier: ^11.0.0
+        version: 11.0.0
       '@types/geojson':
         specifier: ^7946.0.16
         version: 7946.0.16
