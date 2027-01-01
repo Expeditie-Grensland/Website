@@ -1,4 +1,4 @@
-import { pbkdf2, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { bcrypt, bcryptVerify } from "hash-wasm";
 import type { Insertable, Updateable } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
@@ -141,42 +141,10 @@ export const deletePerson = (id: string) =>
     .returningAll()
     .executeTakeFirstOrThrow();
 
-const pbkdf2HashRegex =
-  /^\{PBKDF2-(?<digest>.*)\}(?<iterations>\d+)\$(?<salt>.+)\$(?<key>.+)$/;
-
-const checkPbkdf2Password = (password: string, hash: string) =>
-  new Promise<boolean | null>((resolve, reject) => {
-    const params = pbkdf2HashRegex.exec(hash)?.groups;
-    if (!params) return resolve(null);
-
-    const digest = params.digest.toLowerCase();
-    const iterations = parseInt(params.iterations, 10);
-    const salt = Buffer.from(params.salt, "base64");
-    const key = Buffer.from(params.key, "base64");
-
-    pbkdf2(password, salt, iterations, key.length, digest, (err, calcKey) => {
-      if (err) return reject(err);
-
-      resolve(key.equals(calcKey));
-    });
-  });
-
 export const authenticatePerson = async (id: string, password: string) => {
   const user = await getPerson(id.trim().toLowerCase());
   if (!user?.password) return null;
 
-  const pbkdf2Check = await checkPbkdf2Password(password, user.password);
-
-  if (pbkdf2Check) {
-    return await getDb()
-      .updateTable("person")
-      .set({ password: await hashPassword(password) })
-      .where("id", "=", user.id)
-      .returningAll()
-      .executeTakeFirst();
-  }
-
-  if (pbkdf2Check === false) return null;
   return (await checkPassword(password, user.password)) ? user : null;
 };
 
