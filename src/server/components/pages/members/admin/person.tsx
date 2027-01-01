@@ -141,20 +141,20 @@ export const PersonsAdminPage: FunctionComponent<{
             {(address, attrs) => (
               <>
                 <HiddenInput
-                  name="addresses.id[]"
+                  name="address_id[]"
                   value={address?.id}
                   {...attrs}
                 />
 
                 <TextInput
-                  name="addresses.name[]"
+                  name="address_name[]"
                   placeholder="Naam (als niet zelf)"
                   value={address?.name || undefined}
                   {...attrs}
                 />
 
                 <TextInput
-                  name="addresses.line_1[]"
+                  name="address_line_1[]"
                   placeholder="Adresregel 1"
                   required
                   value={address?.line_1}
@@ -162,7 +162,7 @@ export const PersonsAdminPage: FunctionComponent<{
                 />
 
                 <TextInput
-                  name="addresses.line_2[]"
+                  name="address_line_2[]"
                   placeholder="Adresregel 2"
                   required
                   value={address?.line_2}
@@ -170,7 +170,7 @@ export const PersonsAdminPage: FunctionComponent<{
                 />
 
                 <TextInput
-                  name="addresses.country[]"
+                  name="address_country[]"
                   placeholder="Land"
                   required
                   value={address?.country}

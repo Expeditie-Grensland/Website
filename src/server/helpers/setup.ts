@@ -4,7 +4,6 @@ import fastifyFlash from "@fastify/flash";
 import fastifyFormbody from "@fastify/formbody";
 import fastifySecureSession from "@fastify/secure-session";
 import fastify, { type FastifyError, type FastifyInstance } from "fastify";
-import qs from "qs";
 import { ErrorPage } from "../components/pages/public/error.js";
 import { getPerson } from "../db/person.js";
 import { getMigrator } from "../db/schema/migrator.js";
@@ -16,6 +15,7 @@ import {
   getServerConfig,
 } from "./config.js";
 import { getHttpError } from "./http-errors.js";
+import { parseQuerystring } from "./querystring.js";
 import { replyComponent, replyHtml } from "./render.js";
 
 export const migrateDatabase = async () => {
@@ -87,8 +87,6 @@ const setupErrors = (app: FastifyInstance) => {
   );
 };
 
-const querystringParser = (str: string) => qs.parse(str, { allowDots: true });
-
 export const setupFastify = async () => {
   const app = fastify({
     logger:
@@ -114,7 +112,7 @@ export const setupFastify = async () => {
         }
       : null,
     routerOptions: {
-      querystringParser,
+      querystringParser: parseQuerystring,
     },
   });
 
@@ -123,7 +121,7 @@ export const setupFastify = async () => {
 
   await setupStaticRoutes(app);
 
-  await app.register(fastifyFormbody, { parser: querystringParser });
+  await app.register(fastifyFormbody, { parser: parseQuerystring });
 
   await setupSession(app);
 
