@@ -1,17 +1,15 @@
 import { createHash, type Hash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { join } from "node:path";
-import { readFileByChunk } from "./chunks.js";
-
-const CHUNK_SIZE = 256 * 1024 * 1024;
 
 const newHash = () => createHash("md5");
 
 const getFileHash = async (fileName: string, inHash?: Hash) => {
   const hash = inHash || newHash();
 
-  await readFileByChunk(fileName, CHUNK_SIZE, async (buffer) => {
-    hash.update(buffer);
-  });
+  for await (const chunk of createReadStream(fileName)) {
+    hash.update(chunk);
+  }
 
   return hash;
 };
