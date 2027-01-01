@@ -26,7 +26,6 @@
     "@fastify/secure-session": "^8.4.2",
     "@inquirer/input": "^7.0.1",
     "@inquirer/select": "^7.0.1",
-    "dotenv": "^18.0.10",
     "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.10",
     "hash-wasm": "^4.13.0",

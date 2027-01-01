@@ -1,7 +1,12 @@
-import "dotenv/config";
-
+import { loadEnvFile } from "node:process";
 import sodium from "sodium-native";
 import { z } from "zod";
+
+try {
+  loadEnvFile();
+} catch (err) {
+  if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+}
 
 const configSchemas = z.object({
   environment: z
