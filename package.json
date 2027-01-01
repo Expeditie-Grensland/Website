@@ -56,7 +56,8 @@
     "typescript": "^7.1.2"
   },
   "files": [
-    "dist"
+    "dist",
+    "pnpm-workspace.yaml"
   ],
   "bin": {
     "expeditiegrensland-website": "dist/server/server.js",
