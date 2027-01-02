@@ -145,7 +145,7 @@ jobs:
   deploy-latest:
     name: Deploy Latest
     runs-on: ubuntu-24.04
-    needs: build
+    needs: [build, docker]
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')
     environment:
       name: latest
@@ -161,10 +161,16 @@ jobs:
       - name: Deploy to server
         run: ssh -T ${{ secrets.DEPLOY_SERVER }}
 
+      - name: Update Docker deployment
+        run: |
+          curl -fsS -o /dev/null -X POST \
+            '${{ secrets.DOCKER_UPDATE_URL }}' \
+            -H 'Authorization: Bearer ${{ secrets.DOCKER_UPDATE_SECRET }}'
+
   deploy-next:
     name: Deploy Next
     runs-on: ubuntu-24.04
-    needs: build
+    needs: [build, docker]
     if: github.ref == 'refs/heads/master'
     environment:
       name: next
@@ -179,3 +185,9 @@ jobs:
 
       - name: Deploy to server
         run: ssh -T ${{ secrets.DEPLOY_SERVER }}
+
+      - name: Update Docker deployment
+        run: |
+          curl -fsS -o /dev/null -X POST \
+            '${{ secrets.DOCKER_UPDATE_URL }}' \
+            -H 'Authorization: Bearer ${{ secrets.DOCKER_UPDATE_SECRET }}'
