@@ -9,11 +9,17 @@ let db: Kysely<DB>;
 
 export const getDb = () => {
   if (!db) {
+    const pool = new pg.Pool({
+      connectionString: getDbConfig().url,
+    });
+
+    pool.on("error", (err) => {
+      console.error("Unexpected error on idle database client:", err.message);
+    });
+
     db = new Kysely<DB>({
       dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          connectionString: getDbConfig().url,
-        }),
+        pool,
       }),
       log: getNodeEnv() === "development" ? ["query", "error"] : [],
     });
